@@ -1,7 +1,10 @@
 # CAT Insight
+<p align="right">
+  <a href="README.en-US.md">English</a> |
+  <strong>Português (Brasil)</strong>
+</p>
 
-Uma página que torna os dados públicos sobre acidentes de trabalho no Brasil mais acessíveis e transparentes para a população. 
-<br>
+Uma [página](https://fabiobjr.github.io/cat-insight/) que torna os dados públicos sobre acidentes de trabalho no Brasil mais acessíveis e transparentes para a população.
 <br>
 
   *Projeto desenvolvido para a disciplina **Estrutura de Dados** `INF01203`, Instituto de Informática, UFRGS.*
@@ -21,7 +24,7 @@ Este projeto propõe uma plataforma web que permite **consultar, filtrar e visua
 
 ## Funcionalidades
 
-- Leitura de arquivos CSV do CAT nos dois formatos existentes (anterior e posterior a jul/2021).
+- Leitura de arquivos CSV do CAT nos dois formatos existentes (anterior e posterior a jul/2022).
 - Cards de resumo: **total de registros**, **fatalidades** e período de filtro.
 - Panorama nacional: gráficos de **profissões mais afetadas** e distribuição por faixa etária.
 - Tabela de **municípios ordenada por fatalidades**.
@@ -29,7 +32,7 @@ Este projeto propõe uma plataforma web que permite **consultar, filtrar e visua
 - Detalhamento por município: **total de acidentes, fatalidades, profissão mais afetada** e **evolução anual**.
 - Hospedagem estática via GitHub Pages, **sem banco de dados**.
 
-## Estruturas de Dados implementadas
+## Estruturas e Algoritmos implementados
 
 | Estrutura | Uso no projeto |
 |---|---|
@@ -44,22 +47,52 @@ Este projeto propõe uma plataforma web que permite **consultar, filtrar e visua
   - Período coberto: janeiro de 2022 a dezembro de 2026.
 - **Classificação Brasileira de Ocupações (CBO)**: [Ministério do Trabalho e Emprego](http://www.mtecbo.gov.br)
 
-## Como usar
+## Análise de Desempenho (Benchmarks)
 
-1. Acesse a URL da aplicação publicada no [GitHub Pages](https://fabiobjr.github.io/cat-insight/).
-2. Aguarde o carregamento dos arquivos CSV.
-3. Explore o panorama nacional nas primeiras seções.
-4. Use a barra de busca para procurar um município.
-5. Clique em uma linha da tabela para ver detalhes do município.
+Os testes foram executados diretamente no navegador para validar as estruturas escolhidas frente às demais alternativas vistas durante a disciplina.
+
+### 1. Arquivo Principal de Dados
+
+<p align="center">
+  <img src="img/arquivo_principal.png" width="580" alt="Inserção no Arquivo Principal">
+</p>
+
+Com a ausência do banco de dados, os dados precisavam ser inseridos em uma estrutura que comportasse no navegador os registros da maneira mais fluida e ágil possível. Além disso, como os registros já estavam dispostos pela ordem em que foram registrados pelo INSS, não havia vantagem nem necessidade de ordenar novamente esses dados.
+
+Então o **Arquivo Serial** atendeu muito bem a essa etapa inicial com inserção em $O(1)$, assim como o gráfico evidencia para uma amostra com 25 mil registros.
+
+### 2. Agregação por Gráfico (CBO e Faixa Etária)
+
+<p align="center">
+  <img src="img/agregacao.png" width="580" alt="Agregação para Gráficos">
+</p>
+
+O **Índice Invertido** manteve a consulta praticamente constante (`0.86 ms` em 2,84M de registros). Por outro lado, é legal observar que varrer o Arquivo Serial já não foi tão eficiente para essa tarefa de acumular os registros conforme a profissão e a faixa etária.
+
+### 3. Busca por Prefixo
+
+<p align="center">
+  <img src="img/busca_prefixo.png" width="580" alt="Busca por Prefixo">
+</p>
+
+A **Trie** executa de forma eficiente a busca e se mantém estável, dependendo exclusivamente do tamanho da palavra $O(k)$. Testando outras estruturas de árvore, é possível confirmar que ela se sobressai nesses problemas de busca por prefixos.
+
+### 4. Ordenação da Tabela de Municípios (por Óbitos)
+
+<p align="center">
+  <img src="img/ordenacao.png" width="580" alt="Ordenação de Municípios">
+</p>
+
+O **MergeSort** foi mais rápido no benchmark devido à quantidade de municípios com `0` óbitos que desbalanceia o particionamento com o pivô fixo do **QuickSort**. Ainda assim, mantive o **QuickSort** por ordenar *in-place* e poupar memória no navegador do usuário, tendo em vista que o MergeSort faz diversas subdivisões que aumentariam o consumo da memória.<br><br>
+Com isso, para esse projeto em que os dados são processados diretamente no navegador não seria tão interessante fazer essa troca de memória por tempo.
 
 ## Tecnologias
 
-- **HTML, CSS e JavaScript**.
-- **Canvas API** para renderização dos gráficos.
-- Hospedagem estática com **GitHub Pages**.
+- **HTML, CSS e JavaScript**
+- **Canvas API** para renderização dos gráficos
+- Hospedagem estática com **GitHub Pages**
 - Sem dependências externas
 - Completamente client-side
-
 
 ## Estrutura do Projeto
 ```
@@ -70,13 +103,21 @@ Este projeto propõe uma plataforma web que permite **consultar, filtrar e visua
 ├── js/
 │   ├── cboMap.js             # Mapeamento dos códigos CBO
 │   ├── charts.js             # Renderização dos gráficos
-│   ├── csvLoader.js          # Leitura e parsing dos arquivos CSV
+│   ├── csvHandler.js         # Leitura e parsing dos arquivos CSV
 │   ├── main.js               # Orquestração da aplicação e filtros de período
 │   ├── search.js             # Lógica da consulta e filtragem por município
 │   ├── structures.js         # Estruturas de dados e algoritmos
 │   └── ui.js                 # Manipulação do DOM, tabela, paginação e modais
 └── index.html                # HTML principal
 ```
+
+## Como usar
+
+1. Acesse a URL da aplicação publicada no [GitHub Pages](https://fabiobjr.github.io/cat-insight/).
+2. Aguarde o carregamento dos arquivos CSV.
+3. Explore o panorama nacional nas primeiras seções.
+4. Use a barra de busca para procurar um município.
+5. Clique em uma linha da tabela para ver detalhes do município.
 
 ## Uso de Inteligência Artificial Generativa
 
@@ -90,4 +131,5 @@ Durante o desenvolvimento foi utilizado o modelo Claude Sonnet 4.6 (Anthropic) c
 - ANTHROPIC. *Claude 4.6 Sonnet. São Francisco: Anthropic*, 2026. Ferramenta de inteligência artificial utilizada no auxílio do desenvolvimento.
 
 ## Outros sites interessantes
-- Durante o desenvolvimento descobri esta plataforma que traz diversos outros insights sobre o tema. Achei legal compartilhar para quem gostou ou se interessou mais sobre o assunto:  [Observatório de Segurança e Saúde no Trabalho](https://smartlab.mpt.mp.br/sst)
+
+- Durante o desenvolvimento descobri esta plataforma que traz diversos outros insights sobre o tema. Achei interessante compartilhar para quem gostou ou quer saber mais sobre o assunto: [Observatório de Segurança e Saúde no Trabalho](https://smartlab.mpt.mp.br/sst)
