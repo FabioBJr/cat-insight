@@ -22,19 +22,14 @@ function getCboName(code) {
   return name;
 }
 
-// Busca por prefixo usando a Trie - retorna registros AGREGADOS (sem duplicatas)
 function searchByCity(prefix) {
   if (!prefix || !prefix.trim()) return aggregatedCities;
 
-  const indices = trie.searchPrefix(prefix.trim());
-  const seen    = new Set();
-  const result  = [];
+  const keys   = trie.searchPrefix(prefix.trim());
+  const result = [];
 
-  for (const index of indices) {
-    const raw = heap.getByIndex(index);
-    if (!raw || seen.has(raw.city)) continue;
-    seen.add(raw.city);
-    const aggregated = aggregatedCities.find(c => c.city === raw.city);
+  for (const key of keys) {
+    const aggregated = aggregatedCitiesMap.get(key);
     if (aggregated) result.push(aggregated);
   }
   return result;
@@ -56,11 +51,14 @@ function aggregateByCity(startYear, endYear) {
     // Filtra pelo período selecionado
     if (record.year < startYear || record.year > endYear) continue;
 
-    if (!cities.has(record.city)) {
-      cities.set(record.city, {
-        city:     record.city,
-        cityCode: record.cityCode,
-        state:    record.state,
+    const key = getCityKey(record);
+
+    if (!cities.has(key)) {
+      cities.set(key, {
+        key,
+        city:      record.city,
+        cityCode:  record.cityCode,
+        state:     record.state,
         accidents: 0,
         deaths:    0,
         byYear:    {},
@@ -68,7 +66,7 @@ function aggregateByCity(startYear, endYear) {
       });
     }
 
-    const entry = cities.get(record.city);
+    const entry = cities.get(key);
     entry.accidents++;
     if (record.death) entry.deaths++;
 
@@ -116,46 +114,28 @@ function getAgeGroup(age) {
   return '65+';
 }
 
-// Totais nacionais, top profissões e distribuição por faixa etária no período
 function aggregateNational(startYear, endYear) {
   console.group('[search] aggregateNational');
-  const byOccupation = {};
-  const byAgeGroup   = {};
-  let totalRecords   = 0;
-  let totalDeaths    = 0;
+  let totalRecords = 0;
+  let totalDeaths  = 0;
   let minYear = Infinity, maxYear = -Infinity;
 
-  AGE_GROUP_ORDER.forEach(group => byAgeGroup[group] = 0);
-
-  for (let i = 0; i < heap.size; i++) {
-    const record = heap.getByIndex(i);
-
-    // Filtra pelo período selecionado
-    if (record.year < startYear || record.year > endYear) continue;
-
-    totalRecords++;
-    if (record.death) totalDeaths++;
-
-    if (record.year) {
-      if (record.year < minYear) minYear = record.year;
-      if (record.year > maxYear) maxYear = record.year;
-    }
-
-    if (record.cbo) {
-      const label = getCboName(record.cbo) || record.cbo;
-      if (!byOccupation[label]) byOccupation[label] = { label, value: 0 };
-      byOccupation[label].value++;
-    }
-
-    const group = getAgeGroup(record.age);
-    if (group) byAgeGroup[group]++;
+  for (let year = startYear; year <= endYear; year++) {
+    const totals = yearTotals.get(year);
+    if (!totals) continue;
+    totalRecords += totals.records;
+    totalDeaths  += totals.deaths;
+    if (year < minYear) minYear = year;
+    if (year > maxYear) maxYear = year;
   }
 
-  const topOccupations = Object.values(byOccupation)
+  const byOccupation = cboIndex.countByPeriod(startYear, endYear);
+  const topOccupations = Array.from(byOccupation.entries(), ([label, value]) => ({ label, value }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
 
-  const ageGroups = AGE_GROUP_ORDER.map(label => ({ label, value: byAgeGroup[label] }));
+  const byAgeGroup = ageGroupIndex.countByPeriod(startYear, endYear);
+  const ageGroups = AGE_GROUP_ORDER.map(label => ({ label, value: byAgeGroup.get(label) || 0 }));
 
   const period = minYear === Infinity ? '-' : formatPeriodLabel(minYear, maxYear);
 

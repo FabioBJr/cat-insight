@@ -10,8 +10,9 @@ const MIN_YEAR     = 2022;
 let selectedPeriod = { start: CURRENT_YEAR, end: CURRENT_YEAR };
 
 // Resultado das agregações do período selecionado (lido por search.js e ui.js)
-let aggregatedCities = [];
-let nationalData     = null;
+let aggregatedCities    = [];
+let aggregatedCitiesMap = new Map();
+let nationalData        = null;
 
 // Maior valor já exibido em cada gráfico: mantém a mesma escala entre filtros,
 // para que um período menor apareça visualmente menor
@@ -24,9 +25,9 @@ function refreshDashboard() {
 
   const { start, end } = selectedPeriod;
 
-  // Agrega e ordena os dados do Heap filtrando pelo período selecionado
-  aggregatedCities = quickSortCities(Array.from(aggregateByCity(start, end).values()));
-  nationalData     = aggregateNational(start, end);
+  aggregatedCitiesMap = aggregateByCity(start, end);
+  aggregatedCities    = quickSortCities(Array.from(aggregatedCitiesMap.values()));
+  nationalData        = aggregateNational(start, end);
 
   updateStatCards(nationalData);
   renderTable(aggregatedCities);

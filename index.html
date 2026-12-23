@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<title>Acidentes de Trabalho no Brasil</title>
 	<link rel="stylesheet" href="css/style.css" />
-	<link rel="icon" type="img/png" href="img/logo.png">
+	<link rel="icon" type="image/png" href="img/logo.png">
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -22,7 +22,7 @@
 			</div>
 		</div>
 		<button id="btn-sobre" class="header-sobre-btn">
-    		<i class="ti ti-info-circle"></i> Sobre o projeto
+    		<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> Sobre o projeto
   		</button>
 	</header>
 
@@ -35,7 +35,7 @@
 		<span class="eyebrow">Última atualização em: 11/09/2026</span>
 		<p class="hero-description">
 			Consulte os registros de Comunicação de Acidente de Trabalho (CAT) compilados pelo INSS.
-			Dados públicos organizados por município para fiscalização e pesquisa.
+			Dados públicos organizados por município para consulta e pesquisa.
 		</p>
 
 		<div class="period-filter-wrapper">
@@ -89,7 +89,9 @@
 					<span class="chart-card-title">Profissões com mais acidentes</span>
 					<span class="chart-card-subtitle">total de registros</span>
 				</div>
-				<canvas id="chart-profissoes" class="bar-chart"></canvas>
+				<div class="chart-scroll">
+					<canvas id="chart-profissoes" class="bar-chart"></canvas>
+				</div>
 			</div>
 
 			<!-- Faixa etária -->
@@ -99,7 +101,9 @@
 					<span class="chart-card-title">Acidentes por faixa etária</span>
 					<span class="chart-card-subtitle">total de registros</span>
 				</div>
-				<canvas id="chart-faixa" class="bar-chart"></canvas>
+				<div class="chart-scroll">
+					<canvas id="chart-faixa" class="bar-chart"></canvas>
+				</div>
 			</div>
 		</div>
 	</section>
@@ -302,11 +306,6 @@
 	<div id="loading-overlay" class="loading-overlay">
         <div class="loading-box">
             <div class="loading-logo-container">
-                
-                <svg class="loading-triangle-svg" viewBox="0 0 100 100">
-                    <path d="M 47 8 Q 50 2 53 8 L 94 82 Q 97 88 90 88 L 10 88 Q 3 88 6 82 Z" />
-                </svg>
-                
                 <img src="img/logo.png" alt="Logo CAT" class="loading-logo-img">
             </div>
 

@@ -1,103 +1,135 @@
 # CAT Insight
+<p align="right">
+  <a href="README.en-US.md">English</a> |
+  <strong>Português (Brasil)</strong>
+</p>
 
-Aplicação web estática que torna os dados públicos de Comunicação de Acidente de Trabalho (**CAT**) mais acessíveis e navegáveis para a população em geral.
+Uma [página](https://fabiobjr.github.io/cat-insight/) que torna os dados públicos sobre acidentes de trabalho no Brasil mais acessíveis e transparentes para a população.
+<br>
 
-> Trabalho desenvolvido para a disciplina **INF01203 — Estrutura de Dados**, Instituto de Informática, UFRGS.<br>
-> Autor: **Fábio Brito Júnior** — Professora: Dra. Renata Galante — Porto Alegre, 2026.
+  *Projeto desenvolvido para a disciplina **Estrutura de Dados** `INF01203`, Instituto de Informática, UFRGS.*
+  <br>
+  *Autor: Fábio Brito Júnior - Professora: Dra. Renata Galante - Porto Alegre, 2026/1.*
 
 ## Problema
-> Como tornar mais **transparente** e **acessível** para a população a **ocorrência de acidentes de trabalho** no país?
+### **Como tornar mais transparente e acessível para a população a ocorrência de acidentes de trabalho no país?**
 
-Os dados de acidentes de trabalho no Brasil são publicados pelo INSS em arquivos CSV mensais, o que dificulta responder perguntas simples como:
+Os acidentes de trabalho no Brasil são publicados pelo INSS em planilhas com grande volume de dados mensalmente, o que dificulta responder perguntas simples como:
 
 - Os acidentes têm diminuído ao longo dos anos?
 - Qual é a profissão com maior índice de incidentes?
 - As fatalidades estão aumentando?
 
-Este projeto oferece uma interface web que permite consultar, filtrar e visualizar os registros do CAT sem que o usuário precise lidar diretamente com os arquivos brutos.
+Este projeto propõe uma plataforma web que permite **consultar, filtrar e visualizar** os registros de **Comunicação de Acidente de Trabalho** (CAT) sem que a população precise lidar diretamente com a pilha de arquivos, e **sem banco de dados**.
 
 ## Funcionalidades
 
-- Leitura de arquivos CSV do CAT nos dois formatos existentes (anterior e posterior a jul/2021)
-- Panorama nacional: gráficos de profissões mais afetadas e distribuição por faixa etária
-- Cards de resumo: total de registros, fatalidades e período coberto
-- Tabela paginada de municípios ordenada por fatalidades (10 registros/página)
-- Busca com autocomplete por prefixo de município (estrutura Trie)
-- Detalhamento por município: total de acidentes, fatalidades, profissão mais afetada e evolução anual
-- Página "Sobre o projeto" com objetivos, estruturas implementadas e fontes dos dados
-- Hospedagem estática via GitHub Pages, sem backend ou banco de dados
+- Leitura de arquivos CSV do CAT nos dois formatos existentes (anterior e posterior a jul/2022).
+- Cards de resumo: **total de registros**, **fatalidades** e período de filtro.
+- Panorama nacional: gráficos de **profissões mais afetadas** e distribuição por faixa etária.
+- Tabela de **municípios ordenada por fatalidades**.
+- Busca com autocomplete por prefixo de município.
+- Detalhamento por município: **total de acidentes, fatalidades, profissão mais afetada** e **evolução anual**.
+- Hospedagem estática via GitHub Pages, **sem banco de dados**.
 
-## Estruturas de Dados Implementadas
+## Estruturas e Algoritmos implementados
 
 | Estrutura | Uso no projeto |
 |---|---|
 | **Arquivo serial (Heap)** | Armazenamento em memória dos registros, em ordem de chegada |
-| **Trie (árvore digital)** | Indexação e busca por prefixo de município, O(k) |
 | **Índice invertido** | Agregação por CBO (profissão) e faixa etária |
+| **Trie** | Indexação e busca por prefixo de município |
 | **QuickSort** | Ordenação da tabela de municípios por fatalidades |
 
-Veja detalhes de cada estrutura em [`docs/implementacao.md`](docs/implementacao.md).
+## Fonte de dados
 
-## Fonte dos Dados
+- **Comunicação de Acidente de Trabalho (CAT)**: [Portal Brasileiro de Dados Abertos](https://dados.gov.br/dados/conjuntos-dados/inss-comunicacao-de-acidente-de-trabalho-cat1)
+  - Período coberto: janeiro de 2022 a dezembro de 2026.
+- **Classificação Brasileira de Ocupações (CBO)**: [Ministério do Trabalho e Emprego](http://www.mtecbo.gov.br)
 
-- **CAT — Comunicação de Acidente de Trabalho**: [Portal Brasileiro de Dados Abertos / INSS](https://dados.gov.br/dados/conjuntos-dados/inss-comunicacao-de-acidente-de-trabalho-cat1)
-- **CBO 2002**: [Ministério do Trabalho e Emprego](http://www.mtecbo.gov.br)
-- Período coberto: janeiro de 2022 a dezembro de 2026
+## Análise de Desempenho (Benchmarks)
 
-## Como usar
+Os testes foram executados diretamente no navegador para validar as estruturas escolhidas frente às demais alternativas vistas durante a disciplina.
 
-1. Acesse a URL da aplicação publicada no GitHub Pages
-2. Aguarde o carregamento dos arquivos CSV (o progresso é exibido na tela)
-3. Explore o panorama nacional na página inicial
-4. Use a busca para localizar um município (autocomplete a partir de 1 caractere)
-5. Clique em uma linha da tabela para ver o detalhamento do município
+### 1. Arquivo Principal de Dados
 
-Veja o passo a passo completo com capturas em [`docs/exemplo-de-uso.md`](docs/exemplo-de-uso.md).
+<p align="center">
+  <img src="img/arquivo_principal.png" width="580" alt="Inserção no Arquivo Principal">
+</p>
+
+Com a ausência do banco de dados, os dados precisavam ser inseridos em uma estrutura que comportasse no navegador os registros da maneira mais fluida e ágil possível. Além disso, como os registros já estavam dispostos pela ordem em que foram registrados pelo INSS, não havia vantagem nem necessidade de ordenar novamente esses dados.
+
+Então o **Arquivo Serial** atendeu muito bem a essa etapa inicial com inserção em $O(1)$, assim como o gráfico evidencia para uma amostra com 25 mil registros.
+
+### 2. Agregação por Gráfico (CBO e Faixa Etária)
+
+<p align="center">
+  <img src="img/agregacao.png" width="580" alt="Agregação para Gráficos">
+</p>
+
+O **Índice Invertido** manteve a consulta praticamente constante (`0.86 ms` em 2,84M de registros). Por outro lado, é legal observar que varrer o Arquivo Serial já não foi tão eficiente para essa tarefa de acumular os registros conforme a profissão e a faixa etária.
+
+### 3. Busca por Prefixo
+
+<p align="center">
+  <img src="img/busca_prefixo.png" width="580" alt="Busca por Prefixo">
+</p>
+
+A **Trie** executa de forma eficiente a busca e se mantém estável, dependendo exclusivamente do tamanho da palavra $O(k)$. Testando outras estruturas de árvore, é possível confirmar que ela se sobressai nesses problemas de busca por prefixos.
+
+### 4. Ordenação da Tabela de Municípios (por Óbitos)
+
+<p align="center">
+  <img src="img/ordenacao.png" width="580" alt="Ordenação de Municípios">
+</p>
+
+O **MergeSort** foi mais rápido no benchmark devido à quantidade de municípios com `0` óbitos que desbalanceia o particionamento com o pivô fixo do **QuickSort**. Ainda assim, mantive o **QuickSort** por ordenar *in-place* e poupar memória no navegador do usuário, tendo em vista que o MergeSort faz diversas subdivisões que aumentariam o consumo da memória.<br><br>
+Com isso, para esse projeto em que os dados são processados diretamente no navegador não seria tão interessante fazer essa troca de memória por tempo.
 
 ## Tecnologias
 
-- HTML, CSS e JavaScript
-- Canvas API para renderização dos gráficos
-- GitHub Pages (hospedagem estática, sem backend/banco de dados)
+- **HTML, CSS e JavaScript**
+- **Canvas API** para renderização dos gráficos
+- Hospedagem estática com **GitHub Pages**
+- Sem dependências externas
+- Completamente client-side
 
 ## Estrutura do Projeto
-
 ```
-.
-├── README.md
-├── docs/
-│   ├── implementacao.md      # Detalhes técnicos das estruturas de dados
-│   ├── exemplo-de-uso.md     # Passo a passo de uso da aplicação
-│   └── limitacoes.md         # Limitações conhecidas e melhorias futuras
-├── src/
-│   ├── csvLoader.js          # Leitura e parsing dos arquivos CSV
-│   ├── cboMap.js             # Mapa de códigos CBO para títulos legíveis
-│   └── ...
-└── index.html
+├── css/
+│   └── style.css             # Estilização da interface.
+├── data/
+│   └── ...                   # Arquivos CSV mensais do CAT
+├── js/
+│   ├── cboMap.js             # Mapeamento dos códigos CBO
+│   ├── charts.js             # Renderização dos gráficos
+│   ├── csvHandler.js         # Leitura e parsing dos arquivos CSV
+│   ├── main.js               # Orquestração da aplicação e filtros de período
+│   ├── search.js             # Lógica da consulta e filtragem por município
+│   ├── structures.js         # Estruturas de dados e algoritmos
+│   └── ui.js                 # Manipulação do DOM, tabela, paginação e modais
+└── index.html                # HTML principal
 ```
 
-## Melhorias (ideias)
+## Como usar
 
-- Não há cálculo de taxa de acidentes por 100 mil trabalhadores (exigiria dados externos de população ocupada)
-- O carregamento dos dados ocorre no navegador a cada acesso, sem cache
-- Pequenas inconsistências na grafia de nomes de municípios entre arquivos de anos diferentes
-
-Detalhes em [`docs/melhorias.md`](docs/melhorias.md).
+1. Acesse a URL da aplicação publicada no [GitHub Pages](https://fabiobjr.github.io/cat-insight/).
+2. Aguarde o carregamento dos arquivos CSV.
+3. Explore o panorama nacional nas primeiras seções.
+4. Use a barra de busca para procurar um município.
+5. Clique em uma linha da tabela para ver detalhes do município.
 
 ## Uso de Inteligência Artificial Generativa
 
-Durante o desenvolvimento foi utilizado o modelo Claude Sonnet 4.6 (Anthropic) como ferramenta auxiliar para geração de layout, identificação/correção de bugs, apoio na estruturação de funções de parsing e auxílio na construção dos algoritmos e estruturas de dados. Veja a declaração completa em [`docs/uso-de-ia.md`](docs/uso-de-ia.md).
+Durante o desenvolvimento foi utilizado o modelo Claude Sonnet 4.6 (Anthropic) como ferramenta auxiliar para geração de layout, identificação/correção de bugs, estruturação de funções de parsing e na construção dos algoritmos e estruturas de dados. Todo o código resultante foi revisado e validado por mim.
 
 ## Referências
 
 - GALANTE, Renata. *Estrutura de Dados*. UFRGS, 2026. Material de aula.
 - MINISTÉRIO DO TRABALHO E EMPREGO. *Classificação Brasileira de Ocupações - CBO 2002*.
 - INSTITUTO NACIONAL DO SEGURO SOCIAL. *Comunicação de Acidente de Trabalho - CAT*. Portal Brasileiro de Dados Abertos.
-
-## Licença
-
-Adicione aqui a licença do projeto (ex.: MIT), se aplicável.
-
+- ANTHROPIC. *Claude 4.6 Sonnet. São Francisco: Anthropic*, 2026. Ferramenta de inteligência artificial utilizada no auxílio do desenvolvimento.
 
 ## Outros sites interessantes
-- [Observatório de Segurança e Saúde no Trabalho](https://smartlab.mpt.mp.br/sst)
+
+- Durante o desenvolvimento descobri esta plataforma que traz diversos outros insights sobre o tema. Achei interessante compartilhar para quem gostou ou quer saber mais sobre o assunto: [Observatório de Segurança e Saúde no Trabalho](https://smartlab.mpt.mp.br/sst)

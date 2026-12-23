@@ -5,10 +5,31 @@
 const CSV_PATH_PREFIX = 'data/D.SDA.PDA.005.CAT.';
 const UNKNOWN_CITY    = 'Municípios não informados';
 
-// Localiza o índice de uma coluna pelo nome (ignora maiúsculas e espaços nas pontas)
-function findColumn(headers, name) {
+function findColumn(headers, name, occurrence = 0) {
   const target = name.trim().toLowerCase();
-  return headers.findIndex(h => h.trim().toLowerCase() === target);
+  let found = 0;
+  for (let i = 0; i < headers.length; i++) {
+    if (headers[i].trim().toLowerCase() === target) {
+      if (found === occurrence) return i;
+      found++;
+    }
+  }
+  return -1;
+}
+
+function buildColumnMap(headers, format) {
+  const deathColumn = format === 'new' ? 'Indica Óbito Acidente' : 'Indica acidente';
+  return {
+    city:      findColumn(headers, 'Munic Empr'),
+    date:      findColumn(headers, 'Data Acidente'),
+    state:     findColumn(headers, 'UF Munic. Empregador'),
+    cbo:       findColumn(headers, 'CBO', 0),
+    cboDesc:   findColumn(headers, 'CBO', 1),
+    cid:       findColumn(headers, 'CID-10', 0),
+    cidDesc:   findColumn(headers, 'CID-10', 1),
+    birthDate: findColumn(headers, 'Data Nascimento'),
+    death:     findColumn(headers, deathColumn),
+  };
 }
 
 function clean(value) {
@@ -22,7 +43,6 @@ function detectFormat(headers) {
     h => h.trim().toLowerCase() === 'indica óbito acidente'
   );
   const format = hasDeathColumn ? 'new' : 'old';
-  console.log(`[csvHandler] Formato detectado: ${format} | colunas: ${headers.length}`);
   return format;
 }
 
@@ -79,31 +99,22 @@ function calcAge(birthDate, accidentYear) {
   return accidentYear - birthYear;
 }
 
-// Converte uma linha do CSV em um registro do Heap.
-function convertLine(values, headers, format) {
-  const get = (column) => clean(values[findColumn(headers, column)]);
+function convertLine(values, headersOrColumns, format) {
+  const cols = Array.isArray(headersOrColumns)
+    ? buildColumnMap(headersOrColumns, format)
+    : headersOrColumns;
 
-  const city        = parseCity(get('Munic Empr'));
-  const year        = extractYear(get('Data Acidente'));
-  const deathColumn = format === 'new' ? 'Indica Óbito Acidente' : 'Indica acidente';
+  const city = parseCity(clean(values[cols.city]));
+  const year = extractYear(clean(values[cols.date]));
 
   return {
-    city:         city.name,
-    cityCode:     city.code,
-    state:        parseState(get('UF Munic. Empregador')),
+    city:     city.name,
+    cityCode: city.code,
+    state:    parseState(clean(values[cols.state])),
     year,
-    cbo:          parseCbo(get('CBO')),
-    cboDesc:      get('CBO.1'),
-    cid:          get('CID-10'),
-    cidDesc:      get('CID-10.1'),
-    accidentType: get('Tipo do Acidente'),
-    bodyPart:     get('Parte Corpo Atingida'),
-    injuryNature: get('Natureza da Lesão'),
-    causingAgent: get('Agente  Causador  Acidente'),
-    sex:          get('Sexo'),
-    age:          calcAge(get('Data Nascimento'), year),
-    death:        parseDeath(get(deathColumn), format),
-    cnae:         get('CNAE2.0 Empregador'),
+    cbo:      parseCbo(clean(values[cols.cbo])),
+    age:      calcAge(clean(values[cols.birthDate]), year),
+    death:    parseDeath(clean(values[cols.death]), format),
   };
 }
 
@@ -130,12 +141,10 @@ function parseLine(line) {
 
 // Os arquivos do INSS são codificados em ISO-8859-1 (Latin-1)
 async function fetchLatin1(url) {
-  console.log(`[csvHandler] Fetch: ${url}`);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`HTTP ${response.status} - ${url}`);
   const buffer  = await response.arrayBuffer();
   const decoder = new TextDecoder('iso-8859-1');
-  console.log(`[csvHandler] OK: ${(buffer.byteLength / 1024).toFixed(1)} KB`);
   return decoder.decode(buffer);
 }
 
@@ -157,8 +166,15 @@ function generateFileList(prefix, startYear, startMonth, endYear, endMonth) {
   return files;
 }
 
-// Arquivos já processados: evita baixar/inserir o mesmo mês duas vezes
-const loadedFiles = new Set();
+const loadedFiles     = new Set();
+const indexedCityKeys = new Set();
+
+function indexCityInTrie(cityName, cityKey) {
+  const tag = `${cityKey}|${normalizeText(cityName)}`;
+  if (indexedCityKeys.has(tag)) return;
+  indexedCityKeys.add(tag);
+  trie.insert(cityName, cityKey);
+}
 
 // Carrega no Heap/Trie todos os meses do período que ainda não estão em memória
 async function loadPeriod(startYear, endYear, onProgress) {
@@ -175,6 +191,7 @@ async function loadPeriod(startYear, endYear, onProgress) {
       const lines   = text.split('\n');
       const headers = parseLine(lines[0].replace(/\r/g, ''));
       const format  = detectFormat(headers);
+      const columns = buildColumnMap(headers, format);
 
       for (let i = 1; i < lines.length; i++) {
         const line = lines[i].replace(/\r/g, '').trim();
@@ -183,12 +200,29 @@ async function loadPeriod(startYear, endYear, onProgress) {
         const values = parseLine(line);
         if (values.length < 10) continue;
 
-        const record = convertLine(values, headers, format);
+        const record = convertLine(values, columns, format);
         if (!record.city || !record.year) continue;
 
         const heapIndex = heap.size;
         heap.insert(record);
-        trie.insert(record.city, heapIndex);
+        indexCityInTrie(record.city, getCityKey(record));
+
+        if (record.cbo) {
+          cboIndex.insert(record.year, getCboName(record.cbo) || record.cbo, heapIndex);
+        }
+
+        const ageGroup = getAgeGroup(record.age);
+        if (ageGroup) {
+          ageGroupIndex.insert(record.year, ageGroup, heapIndex);
+        }
+
+        let totals = yearTotals.get(record.year);
+        if (!totals) {
+          totals = { records: 0, deaths: 0 };
+          yearTotals.set(record.year, totals);
+        }
+        totals.records++;
+        if (record.death) totals.deaths++;
 
         newRecords++;
       }
@@ -223,10 +257,6 @@ async function loadPeriod(startYear, endYear, onProgress) {
 const canonicalNameByCode = new Map(); // código IBGE -> nome canônico
 const codeByNameAndState  = new Map(); // "NOME NORMALIZADO|UF" -> código IBGE
 
-function isValidCityCode(code) {
-  return /^\d{6,7}$/.test(code) && !/^0+$/.test(code);
-}
-
 function nameStateKey(name, state) {
   return `${normalizeText(name)}|${state}`;
 }
@@ -245,7 +275,7 @@ function unifyCityNames() {
   }
 
   // 2ª passada: aplica o nome canônico aos registros
-  let fixedCount = 0;
+
   for (let i = 0; i < heap.size; i++) {
     const record = heap.getByIndex(i);
 
@@ -259,12 +289,8 @@ function unifyCityNames() {
     const canonical = canonicalNameByCode.get(code);
     if (canonical && canonical !== record.city) {
       record.city = canonical;
-      trie.insert(canonical, i); // permite achar o registro pelo nome completo
-      fixedCount++;
+      indexCityInTrie(canonical, getCityKey(record));
     }
   }
 
-  if (fixedCount > 0) {
-    console.log(`[csvHandler] ${fixedCount} registros com nome de município unificado`);
-  }
 }

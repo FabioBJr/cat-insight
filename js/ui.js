@@ -131,7 +131,7 @@ function initAutocomplete() {
     if (!items.length) return;
     if (e.key === 'ArrowDown')    { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, items.length - 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, 0); }
-    else if (e.key === 'Enter')   { e.preventDefault(); activeIndex >= 0 ? selectSuggestion(Number(items[activeIndex].dataset.idx)) : runSearch(); return; }
+    else if (e.key === 'Enter')   { e.preventDefault(); activeIndex >= 0 ? selectSuggestion(items[activeIndex].dataset.key) : runSearch(); return; }
     else if (e.key === 'Escape')  { closeDropdown(); return; }
     items.forEach((item, i) => item.classList.toggle('active', i === activeIndex));
   });
@@ -140,28 +140,26 @@ function initAutocomplete() {
   document.addEventListener('click', (e) => { if (!e.target.closest('.search-wrapper')) closeDropdown(); });
 }
 
-function showDropdown(indices, query) {
+function showDropdown(keys, query) {
   const dropdown = document.getElementById('autocomplete-dropdown');
   dropdown.innerHTML = '';
   activeIndex = -1;
 
-  if (!indices.length) { closeDropdown(); return; }
+  if (!keys.length) { closeDropdown(); return; }
 
-  // A Trie retorna um índice por registro: mantém apenas um por município
-  const seen  = new Set();
   const items = [];
-  for (const index of indices) {
-    const raw = heap.getByIndex(index);
-    if (!raw || seen.has(raw.city)) continue;
-    seen.add(raw.city);
-    items.push({ index, city: raw.city, state: raw.state });
+  for (const key of keys) {
+    const entry = aggregatedCitiesMap.get(key);
+    if (!entry) continue;
+    items.push({ key: entry.key, city: entry.city, state: entry.state });
     if (items.length >= MAX_SUGGESTIONS) break;
   }
 
+  if (!items.length) { closeDropdown(); return; }
+
   const normalizedQuery = normalizeText(query);
 
-  items.forEach(({ index, city, state }) => {
-    // Destaca o trecho digitado (comparação sem acentos)
+  items.forEach(({ key, city, state }) => {
     const matchStart = normalizeText(city).indexOf(normalizedQuery);
     let highlighted  = city;
     if (matchStart !== -1) {
@@ -171,20 +169,18 @@ function showDropdown(indices, query) {
     }
     const item = document.createElement('div');
     item.className   = 'autocomplete-item';
-    item.dataset.idx = index;
+    item.dataset.key = key;
     item.innerHTML   = `<span class="autocomplete-item-name">${highlighted}</span><span class="autocomplete-item-uf">${state || ''}</span>`;
-    item.addEventListener('mousedown', (e) => { e.preventDefault(); selectSuggestion(index); });
+    item.addEventListener('mousedown', (e) => { e.preventDefault(); selectSuggestion(key); });
     dropdown.appendChild(item);
   });
 
   dropdown.classList.add('visible');
 }
 
-function selectSuggestion(heapIndex) {
-  const raw = heap.getByIndex(heapIndex);
-  if (!raw) return;
-  const aggregated = aggregatedCities.find(c => c.city === raw.city);
-  if (!aggregated) return; // cidade sem registros no período selecionado
+function selectSuggestion(cityKey) {
+  const aggregated = aggregatedCitiesMap.get(cityKey);
+  if (!aggregated) return;
   document.getElementById('search-input').value = aggregated.city;
   closeDropdown();
   renderTable([aggregated]);

@@ -10,6 +10,15 @@ function normalizeText(str) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+function isValidCityCode(code) {
+  return /^\d{6,7}$/.test(code) && !/^0+$/.test(code);
+}
+
+function getCityKey(record) {
+  if (isValidCityCode(record.cityCode)) return record.cityCode;
+  return `${normalizeText(record.city)}|${record.state || '-'}`;
+}
+
 // ------------------------------------------------------------
 // HEAP - arquivo serial (inserção na ordem de chegada)
 // Simula um arquivo heap em disco: sem ordenação, acesso por índice
@@ -32,15 +41,10 @@ class Heap {
   }
 }
 
-// ------------------------------------------------------------
-// TRIE - índice digital para busca por prefixo de município
-// Cada nó armazena os índices dos registros que passam por ele,
-// permitindo recuperação O(n) onde n = tamanho do prefixo
-// ------------------------------------------------------------
 class TrieNode {
   constructor() {
-    this.children = {}; // caractere -> TrieNode
-    this.indices  = []; // índices no Heap dos registros que passam por aqui
+    this.children = {};
+    this.keys     = new Set();
     this.isEnd    = false;
   }
 }
@@ -50,20 +54,18 @@ class Trie {
     this.root = new TrieNode();
   }
 
-  // Insere a string e associa ao índice do registro no Heap - O(n)
-  insert(str, heapIndex) {
+  insert(str, cityKey) {
     let node = this.root;
     for (const char of normalizeText(str)) {
       if (!node.children[char]) {
         node.children[char] = new TrieNode();
       }
       node = node.children[char];
-      node.indices.push(heapIndex);
+      node.keys.add(cityKey);
     }
     node.isEnd = true;
   }
 
-  // Retorna os índices de todos os registros cujo município começa com o prefixo - O(n)
   searchPrefix(prefix) {
     if (!prefix) return [];
     let node = this.root;
@@ -71,7 +73,39 @@ class Trie {
       if (!node.children[char]) return [];
       node = node.children[char];
     }
-    return node.indices;
+    return Array.from(node.keys);
+  }
+}
+
+class InvertedIndex {
+  constructor() {
+    this.byYear = new Map();
+  }
+
+  insert(year, key, heapIndex) {
+    let yearMap = this.byYear.get(year);
+    if (!yearMap) {
+      yearMap = new Map();
+      this.byYear.set(year, yearMap);
+    }
+    let postings = yearMap.get(key);
+    if (!postings) {
+      postings = [];
+      yearMap.set(key, postings);
+    }
+    postings.push(heapIndex);
+  }
+
+  countByPeriod(startYear, endYear) {
+    const counts = new Map();
+    for (let year = startYear; year <= endYear; year++) {
+      const yearMap = this.byYear.get(year);
+      if (!yearMap) continue;
+      for (const [key, postings] of yearMap.entries()) {
+        counts.set(key, (counts.get(key) || 0) + postings.length);
+      }
+    }
+    return counts;
   }
 }
 
@@ -109,5 +143,8 @@ function partition(arr, left, right) {
   return i + 1;
 }
 
-const heap = new Heap();
-const trie = new Trie();
+const heap          = new Heap();
+const trie          = new Trie();
+const cboIndex      = new InvertedIndex();
+const ageGroupIndex = new InvertedIndex();
+const yearTotals    = new Map();
